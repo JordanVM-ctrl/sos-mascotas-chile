@@ -1,0 +1,85 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sos_mascotas}
+      POSTGRES_USER: ${POSTGRES_USER:-sos_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sos_user} -d ${POSTGRES_DB:-sos_mascotas}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sos-net
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-change-me-256-bit-secret-for-local-and-ci}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-sos_mascotas}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-sos_user}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local}
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+      SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - sos-net
+
+  report-service:
+    build:
+      context: ./report-service
+    environment:
+      USER_SERVICE_URL: http://backend:8090
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-sos_mascotas}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-sos_user}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local}
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+      SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    depends_on:
+      postgres:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    networks:
+      - sos-net
+
+  gateway:
+    build:
+      context: ./gateway
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-change-me-256-bit-secret-for-local-and-ci}
+      USER_SERVICE_URI: http://backend:8090
+      REPORT_SERVICE_URI: http://report-service:8091
+    depends_on:
+      backend:
+        condition: service_started
+      report-service:
+        condition: service_started
+    networks:
+      - sos-net
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      gateway:
+        condition: service_started
+    networks:
+      - sos-net
+
+volumes:
+  postgres-data:
+
+networks:
+  sos-net:
+    driver: bridge

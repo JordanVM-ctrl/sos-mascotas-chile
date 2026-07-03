@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sos-config
+  namespace: sos-mascotas
+data:
+  POSTGRES_DB: sos_mascotas
+  POSTGRES_USER: sos_user
+  USER_SERVICE_URL: http://backend:8090
+  USER_SERVICE_URI: http://backend:8090
+  REPORT_SERVICE_URI: http://report-service:8091
+  SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+  SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
+  SPRING_JPA_HIBERNATE_DDL_AUTO: update
+  SPRING_JPA_SHOW_SQL: "false"

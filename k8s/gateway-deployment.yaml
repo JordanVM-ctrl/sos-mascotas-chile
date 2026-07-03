@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: sos-mascotas
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      labels:
+        app: gateway
+    spec:
+      containers:
+        - name: gateway
+          image: IMAGE_GATEWAY
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 9000
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: sos-secrets
+                  key: JWT_SECRET
+            - name: USER_SERVICE_URI
+              valueFrom:
+                configMapKeyRef:
+                  name: sos-config
+                  key: USER_SERVICE_URI
+            - name: REPORT_SERVICE_URI
+              valueFrom:
+                configMapKeyRef:
+                  name: sos-config
+                  key: REPORT_SERVICE_URI
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 9000
+            initialDelaySeconds: 35
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 9000
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 150m
+              memory: 384Mi
+            limits:
+              cpu: 700m
+              memory: 768Mi
